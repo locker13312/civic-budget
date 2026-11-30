@@ -1,4 +1,4 @@
-import Fastify, { LogController } from 'fastify';
+import Fastify,   { LogController } from 'fastify';
 
 import { currentContext } from '../platform/index.js';
 import { registerRequestContext, requestId } from './context.js';
