@@ -51,6 +51,11 @@ export function protectionProblems(actual) {
   }
   if (!actual.required_pull_request_reviews) {
     problems.push('можна пушити в main без PR');
+  } else if (
+    (actual.required_pull_request_reviews.required_approving_review_count ?? 0) > 0
+  ) {
+    // у репозиторії один автор, а власний PR схвалити не можна (аудит, п. 2)
+    problems.push('потрібні схвалення: єдиний автор не змерджить жодного PR');
   }
   if (actual.allow_force_pushes?.enabled) {
     problems.push('force-push дозволено');

@@ -109,6 +109,30 @@ describe("[AC-4.2] обов'язкові перевірки для мерджа"
       ],
     );
   });
+
+  test('правило зі схваленнями (типове в GitHub) — розбіжність', () => {
+    const rules = /** @type {import('../api/scenarios.js').Json} */ (protectionRules());
+    const actual = {
+      required_status_checks: rules.required_status_checks,
+      enforce_admins: { enabled: true },
+      allow_force_pushes: { enabled: false },
+    };
+
+    assert.deepEqual(
+      protectionProblems({
+        ...actual,
+        required_pull_request_reviews: { required_approving_review_count: 0 },
+      }),
+      [],
+    );
+    assert.deepEqual(
+      protectionProblems({
+        ...actual,
+        required_pull_request_reviews: { required_approving_review_count: 1 },
+      }),
+      ['потрібні схвалення: єдиний автор не змерджить жодного PR'],
+    );
+  });
 });
 
 describe('[AC-4.8] задача deploy', () => {
