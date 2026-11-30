@@ -80,7 +80,7 @@ export function tally(cycle, projects, counts, now) {
       );
     let left = limit.budget;
     candidates.forEach((project, index) => {
-      const funded = got(project) > cycle.minVotes && project.cost <= left;
+      const funded = got(project) >= cycle.minVotes && project.cost <= left;
       if (funded) {
         left -= project.cost;
       }
