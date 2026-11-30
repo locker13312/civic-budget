@@ -56,6 +56,28 @@ PostgreSQL, `npm run db:up`), `npm run test:e2e`. Покриття з порог
 `npm run coverage`. Мутаційне тестування (Stryker, ~4 хв): `npm run mutation`,
 HTML-звіт у `reports/mutation/index.html`.
 
+## Стейдж і CI/CD
+
+Стейдж: **https://civic-budget.onrender.com** (Render Free + Neon, Frankfurt).
+Після 15 хв без запитів засинає, перший запит ~50 с.
+
+```bash
+curl https://civic-budget.onrender.com/version   # sha задеплоєного коміту
+STAGE_URL=https://civic-budget.onrender.com npm run stage:check
+```
+
+Кожен PR: `check` (Linux, Windows), `commits` (conventional commits),
+`build` (образ Docker і контейнер проти PostgreSQL), `mutation`. Мердж у
+`main` лише через PR із зеленими `check (ubuntu-latest)`, `commits`,
+`build` (`npm run ci:protection` перевіряє правила). Після мерджа задача
+`deploy` пушить образ у GHCR, викликає deploy hook Render і чекає, поки
+`/version` стейджу поверне sha коміту. Деталі: [spec Завдання
+4](tasks/04-cicd/spec.md), ADR [0011](adr/0011-staging-render-neon-ghcr-image.md)–[0013](adr/0013-migrations-in-steps.md).
+
+Образ локально: `docker build -t civic-budget .`, потім `CIVIC_IMAGE=civic-budget
+npm run test:container`. Міграції: `migrations/schema/` і `migrations/data/` до
+старту, `migrations/indexes/` фоном після старту; статичні дані лише за `SEED=1`.
+
 ## Де що лежить
 
 | Шлях | Що там |
@@ -63,10 +85,11 @@ HTML-звіт у `reports/mutation/index.html`.
 | [spec.md](spec.md) | специфікація системи: модулі, дані (ER), сценарії, правила меж |
 | [standards/](standards/) | власні стандарти: формат spec, ADR, DoD, перелік перевірок, стиль коду |
 | [adr/](adr/) | архітектурні рішення (MADR) |
-| `migrations/` | схема PostgreSQL, файли `NNNN_*.sql` по черзі |
+| `migrations/` | `schema/`, `data/`, `indexes/`: файли `NNNN_*.sql`, окремі кроки старту |
 | `src/` | код; тека на кожен модуль зі spec.md, публічний API модуля це його `index.js` |
-| `test/` | тести за рівнями: `unit/`, інтеграційні `api/`, `db/`, `hooks/`, `smoke/`, наскрізні `e2e/` |
-| `.githooks/` | pre-commit і pre-push |
+| `test/` | тести за рівнями: `unit/`, інтеграційні `api/`, `db/`, `hooks/`, `smoke/`, наскрізні `e2e/`, образ `container/` |
+| `.githooks/` | pre-commit, commit-msg (commitlint) і pre-push |
+| `Dockerfile` | образ для стейджу й проду; міграції на старті |
 | `tasks/NN-*/` | здачі: spec інкременту, аудит, звіти запуску, DEFENSE |
 | [ai/](ai/) | слід роботи з AI: промпти і рішення |
 
@@ -77,3 +100,4 @@ HTML-звіт у `reports/mutation/index.html`.
 | 1. Фундамент | [tasks/01-foundation/DEFENSE.md](tasks/01-foundation/DEFENSE.md) |
 | 2. Прототип → БД | DEFENSE у Classroom; аудит: [tasks/02-prototype-db/audit.md](tasks/02-prototype-db/audit.md) |
 | 3. Тестування | DEFENSE у Classroom; аудит: [tasks/03-testing/audit.md](tasks/03-testing/audit.md), невбиті мутанти: [mutation-survivors.md](tasks/03-testing/reports/mutation-survivors.md) |
+| 4. CI/CD | DEFENSE у Classroom; аудит «CI падає»: [tasks/04-cicd/audit.md](tasks/04-cicd/audit.md) |

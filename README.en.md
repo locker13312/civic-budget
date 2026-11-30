@@ -22,6 +22,10 @@ Vinnytsia run such programs, so the rules come from real practice.
 - **Mutation testing** with Stryker, the build fails below a 70% mutation score
 - **CI on Linux and Windows:** formatting, lint, module boundaries, types (JSDoc + TypeScript), unused
   dependencies, document checks, tests, build
+- **CI/CD:** conventional commits (commitlint hook + CI), Docker image tested against PostgreSQL in CI,
+  protected `main`, auto-deploy to a Render staging server via GHCR and a deploy hook, verified by `/version`
+- **Zero-downtime migrations:** schema and data before start, indexes `CONCURRENTLY` in the background;
+  blue-green switch under load covered by a test
 - **Architecture decisions** recorded as ADRs in [adr/](adr/)
 - **Git hooks** run the same checks before commit and push
 
@@ -40,6 +44,9 @@ npm run check          # every check: format, lint, boundaries, types, deps, doc
 
 Tests by level: `npm run test:unit`, `npm run test:integration` (needs PostgreSQL), `npm run test:e2e`.
 Coverage with thresholds: `npm run coverage`. Mutation testing: `npm run mutation`.
+
+Staging: https://civic-budget.onrender.com (`/version` shows the deployed commit; free tier sleeps
+after 15 minutes idle).
 
 ## Repository map
 
