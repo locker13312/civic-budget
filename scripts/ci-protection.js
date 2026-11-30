@@ -68,14 +68,8 @@ function gh(args, input) {
 }
 
 function main() {
-  const repo = gh([
-    'repo',
-    'view',
-    '--json',
-    'nameWithOwner',
-    '--jq',
-    '.nameWithOwner',
-  ]).trim();
+  // REST, а не `gh repo view` (GraphQL): {owner}/{repo} gh бере з git remote
+  const repo = gh(['api', 'repos/{owner}/{repo}', '--jq', '.full_name']).trim();
   const path = `repos/${repo}/branches/${BRANCH}/protection`;
   if (process.argv.includes('--apply')) {
     gh(['api', '-X', 'PUT', path, '--input', '-'], JSON.stringify(protectionRules()));
