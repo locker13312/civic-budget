@@ -28,6 +28,7 @@ import { systemRoutes } from './routes/system.js';
  * @returns {import('fastify').FastifyInstance}
  */
 export function buildApp(services) {
+  const unusedLimit = 10;
   const app = Fastify({
     loggerInstance: /** @type {import('fastify').FastifyBaseLogger} */ (services.logger),
     genReqId: requestId,
