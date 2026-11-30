@@ -20,14 +20,14 @@ decision-makers: Литвиненко Ілля (платформа, схема �
 
 ## Розглянуті варіанти
 
-* Render Free (Docker) + Neon Free; CI збирає образ у GHCR, викликає
-  deploy hook з `imgURL`, чекає `/version`
+* Render Free + Neon Free, образ з GHCR через deploy hook
 * Render збирає образ з репозиторію сам, автодеплой після зелених перевірок
 * Render + Render Postgres
 
 ## Рішення
 
-Обрано перший варіант. Задача `build` збирає образ, перевіряє контейнер
+Обрано: «Render Free + Neon Free, образ з GHCR через deploy hook», бо на стейдж іде образ, який
+перевірив CI, і CI бачить результат деплою. Задача `build` збирає образ, перевіряє контейнер
 проти PostgreSQL CI і пушить `ghcr.io/locker13312/civic-budget:<sha>`.
 Задача `deploy` (лише пуш у `main`, після `check` і `build`) викликає
 deploy hook з `imgURL` цього тегу і чекає до 10 хв, поки

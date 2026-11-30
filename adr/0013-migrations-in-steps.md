@@ -21,14 +21,14 @@ Pre-deploy command на Render Free недоступна.
 
 ## Розглянуті варіанти
 
-* Окремі теки `schema/`, `data/`, `indexes/`; індекси — фонова задача в
-  застосунку
+* Окремі теки schema/data/indexes, індекси фоном
 * Одна нумерація з типом у назві файлу
 * Індекси окремим сервісом або дочірнім процесом
 
 ## Рішення
 
-Обрано окремі теки. На старті: `schema/` (транзакція, `lock_timeout` 5 с),
+Обрано: «Окремі теки schema/data/indexes, індекси фоном», бо тип міграції видно з теки, а старт не чекає на
+індекси. На старті: `schema/` (транзакція, `lock_timeout` 5 с),
 `data/` (кожен файл окремою транзакцією, без `statement_timeout`), seed
 лише за `SEED=1`, `listen`. Після старту фоном `buildIndexes`:
 `CREATE INDEX CONCURRENTLY IF NOT EXISTS` під `pg_try_advisory_lock`;

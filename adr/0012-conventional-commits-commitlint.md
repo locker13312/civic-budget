@@ -18,13 +18,13 @@ decision-makers: Литвиненко Ілля (хук + CI); конфігура
 
 ## Розглянуті варіанти
 
-* Хук `commit-msg` (commitlint) + задача CI перевіряє всі коміти PR
+* Хук commit-msg + CI для всіх комітів PR
 * Squash-мердж, перевіряється лише заголовок PR
 * Лише CI
 
 ## Рішення
 
-Обрано «хук + CI». `scripts/commitlint.js` — одна точка входу:
+Обрано: «Хук commit-msg + CI для всіх комітів PR», бо хук дає швидку відповідь, а CI ловить те, що хук обійшло. `scripts/commitlint.js` — одна точка входу:
 `--edit <файл>` для хука, `<base> <head>` для CI. Конфігурація
 `commitlint.config.js`: `config-conventional` плюс тип `audit`;
 `subject-case` вимкнено (у темах бувають назви на кшталт PostgreSQL).
