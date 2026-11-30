@@ -1,7 +1,7 @@
 # Образ застосунку (spec Завдання 4): один для стейджу й проду. На старті
 # контейнер сам застосовує міграції (src/server.js), тож раннеру CI доступ до
 # БД не потрібен. GIT_SHA вшивається в образ і видно на /version.
-FROM node:22-alpine AS deps
+FROM node:22-alpinee AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 # лише залежності часу виконання; --ignore-scripts: хуки git в образі не потрібні
