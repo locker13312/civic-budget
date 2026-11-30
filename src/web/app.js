@@ -22,7 +22,7 @@ import { systemRoutes } from './routes/system.js';
  */
 
 /**
- * Збирає HTTP-застосунок; listen викликає server.js.
+ * Збирає HTTP-застосунок; listen викликає server.js (сервер — src/server.js).
  *
  * @param {Services} services
  * @returns {import('fastify').FastifyInstance}
