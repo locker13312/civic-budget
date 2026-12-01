@@ -18,6 +18,7 @@ const isStatic = process.argv.includes('--static');
 /**
  * @returns {Promise<{
  *   container: ReturnType<typeof buildContainer>,
+ *   probe?: import('./web/probe.js').LoadProbe,
  *   afterListen(): void,
  *   close(): Promise<void>,
  * }>}
@@ -30,7 +31,11 @@ async function start() {
     return { container, afterListen: () => {}, close: async () => {} };
   }
   // пул створюється явно, select now() одразу: без БД процес не стартує
-  const db = await connectDb({ url: settings.databaseUrl, logger });
+  const db = await connectDb({
+    url: settings.databaseUrl,
+    logger,
+    sampleQueries: settings.loadProbe,
+  });
   await migrate(db, logger, 'schema');
   await migrate(db, logger, 'data');
   if (settings.seed) {
@@ -38,7 +43,13 @@ async function start() {
   }
   logger.info('сховище: PostgreSQL');
   return {
-    container: buildContainer({ storage: 'postgres', db, logger }),
+    container: buildContainer({
+      storage: 'postgres',
+      db,
+      logger,
+      timing: settings.loadProbe,
+    }),
+    probe: settings.loadProbe ? { queries: db.sampledQueries } : undefined,
     // індекс на великій базі будується довго: сервер уже відповідає, а
     // помилка лише записується в лог і повториться на наступному старті
     afterListen: () => {
@@ -50,14 +61,17 @@ async function start() {
   };
 }
 
-const { container, afterListen, close } = await start().catch(
+const { container, probe, afterListen, close } = await start().catch(
   (/** @type {Error} */ error) => {
     logger.fatal({ err: error }, `сервер не запущено: ${error.message}`);
     process.exit(1);
   },
 );
 
-const app = buildApp(container.cradle);
+if (probe) {
+  logger.warn('зонд навантаження ввімкнено (CIVIC_LOAD_PROBE=1): лише для вимірів');
+}
+const app = buildApp(container.cradle, { probe });
 app.addHook('onClose', close);
 
 // зупинка без втрачених запитів: спершу /ready = 503, щоб балансувальник

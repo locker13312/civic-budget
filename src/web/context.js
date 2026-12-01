@@ -23,11 +23,12 @@ export function requestId(request) {
  *
  * @param {import('fastify').FastifyInstance} app
  * @param {import('../identity/index.js').IdentityService} identityService
+ * @param {{ timed?: boolean }} [options] timed — рахувати час по модулях (зонд навантаження)
  */
-export function registerRequestContext(app, identityService) {
+export function registerRequestContext(app, identityService, { timed = false } = {}) {
   app.addHook('onRequest', (request, reply, done) => {
     reply.header('x-request-id', request.id);
-    runInContext({ bpId: request.id }, done);
+    runInContext({ bpId: request.id, timed }, done);
   });
 
   app.addHook('onRequest', async (request) => {

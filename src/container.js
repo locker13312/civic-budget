@@ -14,7 +14,7 @@ import {
   createPgIdentityRepository,
 } from './identity/index.js';
 import { countUsers } from './platform/db/index.js';
-import { createLogger, createReadiness, systemClock } from './platform/index.js';
+import { createLogger, createReadiness, systemClock, timed } from './platform/index.js';
 import {
   createMemoryProjectsRepository,
   createPgProjectsRepository,
@@ -50,15 +50,28 @@ import { seedStaticData } from './seed.js';
  *   db?: import('./platform/db/index.js').Db,
  *   logger?: import('pino').Logger,
  *   clock?: import('./platform/index.js').Clock,
- * }} [options] для postgres потрібен db, уже підключений через connectDb
+ *   timing?: boolean,
+ * }} [options] для postgres потрібен db, уже підключений через connectDb;
+ *   timing — рахувати час по модулях (зонд навантаження, spec Завдання 5)
  */
 export function buildContainer({
   storage = 'memory',
   db,
   logger = createLogger(),
   clock = systemClock,
+  timing = false,
 } = {}) {
   const container = createContainer({ injectionMode: InjectionMode.PROXY, strict: true });
+  /**
+   * Фабрика модуля; із зондом її результат рахує свій час (platform/timing.js).
+   *
+   * @template {object} T
+   * @param {string} key
+   * @param {(cradle: Cradle & { db: import('./platform/db/index.js').Db }) => T} factory
+   * @returns {import('awilix').Resolver<T>}
+   */
+  const part = (key, factory) =>
+    asFunction(timing ? (cradle) => timed(key, factory(cradle)) : factory).singleton();
 
   container.register({
     logger: asValue(logger),
@@ -67,11 +80,11 @@ export function buildContainer({
 
   if (storage === 'memory') {
     container.register({
-      identityRepository: asFunction(createMemoryIdentityRepository).singleton(),
-      cyclesRepository: asFunction(createMemoryCyclesRepository).singleton(),
-      projectsRepository: asFunction(createMemoryProjectsRepository).singleton(),
-      votingRepository: asFunction(createMemoryVotingRepository).singleton(),
-      resultsRepository: asFunction(createMemoryResultsRepository).singleton(),
+      identityRepository: part('identity.db', createMemoryIdentityRepository),
+      cyclesRepository: part('cycles.db', createMemoryCyclesRepository),
+      projectsRepository: part('projects.db', createMemoryProjectsRepository),
+      votingRepository: part('voting.db', createMemoryVotingRepository),
+      resultsRepository: part('results.db', createMemoryResultsRepository),
       readiness: asValue(createReadiness(async () => {})),
     });
   } else {
@@ -80,21 +93,21 @@ export function buildContainer({
     }
     container.register({
       db: asValue(db),
-      identityRepository: asFunction(createPgIdentityRepository).singleton(),
-      cyclesRepository: asFunction(createPgCyclesRepository).singleton(),
-      projectsRepository: asFunction(createPgProjectsRepository).singleton(),
-      votingRepository: asFunction(createPgVotingRepository).singleton(),
-      resultsRepository: asFunction(createPgResultsRepository).singleton(),
+      identityRepository: part('identity.db', createPgIdentityRepository),
+      cyclesRepository: part('cycles.db', createPgCyclesRepository),
+      projectsRepository: part('projects.db', createPgProjectsRepository),
+      votingRepository: part('voting.db', createPgVotingRepository),
+      resultsRepository: part('results.db', createPgResultsRepository),
       readiness: asValue(createReadiness(() => db.ping())),
     });
   }
 
   container.register({
-    identityService: asFunction(createIdentityService).singleton(),
-    cyclesService: asFunction(createCyclesService).singleton(),
-    projectsService: asFunction(createProjectsService).singleton(),
-    votingService: asFunction(createVotingService).singleton(),
-    resultsService: asFunction(createResultsService).singleton(),
+    identityService: part('identity', createIdentityService),
+    cyclesService: part('cycles', createCyclesService),
+    projectsService: part('projects', createProjectsService),
+    votingService: part('voting', createVotingService),
+    resultsService: part('results', createResultsService),
   });
 
   return /** @type {import('awilix').AwilixContainer<Cradle>} */ (container);

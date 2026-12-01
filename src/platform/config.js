@@ -8,6 +8,7 @@ import { existsSync } from 'node:fs';
  * @property {number} port
  * @property {boolean} seed записати статичні дані на старті (лише стейдж)
  * @property {number} shutdownDelayMs скільки після SIGTERM `/ready` дає 503 до закриття
+ * @property {boolean} loadProbe зонд навантаження: час по модулях і /internal/load (лише виміри)
  */
 
 /**
@@ -30,6 +31,7 @@ export function loadSettings(env = process.env) {
     port: Number(env.PORT ?? 3000),
     seed: env.SEED === '1',
     shutdownDelayMs: Number(env.CIVIC_SHUTDOWN_DELAY_MS ?? 5000),
+    loadProbe: env.CIVIC_LOAD_PROBE === '1',
   });
 }
 
