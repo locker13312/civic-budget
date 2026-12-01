@@ -12,6 +12,7 @@ import { inTransaction } from './tx.js';
  *   ping(): Promise<void>,
  *   close(): Promise<void>,
  *   conflictOnUnique(message: string): (error: unknown) => never,
+ *   sampledQueries(): Array<{ text: string, params: unknown[] }>,
  * }} Db
  */
 
@@ -37,6 +38,8 @@ const int8 = {
   },
 };
 
+const MAX_SAMPLES = 500;
+
 /**
  * Пул з'єднань, створений явно на старті. `select now()` одразу перевіряє,
  * що БД доступна: без неї процес не стартує, а не падає на першому запиті.
@@ -52,7 +55,9 @@ const int8 = {
  *   connectTimeout?: number,
  *   statementTimeoutMs?: number,
  *   lockTimeoutMs?: number,
- * }} options
+ *   sampleQueries?: boolean,
+ * }} options sampleQueries — запам'ятати перший набір параметрів кожного
+ *   запиту для EXPLAIN ANALYZE (зонд навантаження, spec Завдання 5)
  * @returns {Promise<Db>}
  */
 export async function connectDb({
@@ -62,7 +67,10 @@ export async function connectDb({
   connectTimeout = 5,
   statementTimeoutMs = 5000,
   lockTimeoutMs = 2000,
+  sampleQueries = false,
 }) {
+  /** @type {Map<string, unknown[]>} */
+  const samples = new Map();
   const sql = postgres(url, {
     max,
     connect_timeout: connectTimeout,
@@ -76,12 +84,15 @@ export async function connectDb({
     },
     types: { int8 },
     transform: { undefined: null },
-    debug: (_connection, query) => {
+    debug: (_connection, query, parameters) => {
       // postgres.js сам читає типи з pg_catalog на новому з'єднанні: це не наш запит
       if (query.includes('pg_catalog.pg_type')) {
         return;
       }
       countQuery();
+      if (sampleQueries && !samples.has(query) && samples.size < MAX_SAMPLES) {
+        samples.set(query, parameters);
+      }
       logger.debug({ sql: query.replace(/\s+/g, ' ').trim().slice(0, 200) }, 'sql');
     },
   });
@@ -104,6 +115,7 @@ export async function connectDb({
       await sql`select 1`;
     },
     close: () => sql.end({ timeout: 5 }),
+    sampledQueries: () => [...samples].map(([text, params]) => ({ text, params })),
     // порушення унікальності (23505) — це конфлікт з уже наявним записом
     conflictOnUnique: (message) => (error) => {
       if (/** @type {{ code?: string }} */ (error)?.code === '23505') {

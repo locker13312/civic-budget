@@ -50,16 +50,19 @@ export function createPgResultsRepository({ db }) {
         if (outcomes.length === 0) {
           return;
         }
-        const rows = outcomes.map((o) => ({
-          project_id: o.projectId,
-          cycle_id: cycleId,
-          votes: o.votes,
-          rank: o.rank,
-          funded: o.funded,
-          decided_at: o.decidedAt,
-        }));
+        // по масиву на колонку, а не по параметру на клітинку: у PostgreSQL
+        // до 65535 параметрів, і раунд з 11 тис. заявок уже не вміщався
+        // (знайшов seed навантаження, Завдання 5)
         await tx`
-          insert into outcomes ${tx(rows)}
+          insert into outcomes (project_id, cycle_id, votes, rank, funded, decided_at)
+          select u.project_id, ${cycleId}, u.votes, u.rank, u.funded = 1, u.decided_at
+          from unnest(
+            ${ids}::int[],
+            ${outcomes.map((o) => o.votes)}::int[],
+            ${outcomes.map((o) => o.rank)}::int[],
+            ${outcomes.map((o) => (o.funded ? 1 : 0))}::int[],
+            ${outcomes.map((o) => o.decidedAt.toISOString())}::timestamptz[]
+          ) as u(project_id, votes, rank, funded, decided_at)
           on conflict (project_id) do update set
             votes = excluded.votes, rank = excluded.rank,
             funded = excluded.funded, decided_at = excluded.decided_at

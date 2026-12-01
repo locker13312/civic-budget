@@ -7,7 +7,12 @@ import { ForbiddenError, UnauthenticatedError } from './errors.js';
 
 /**
  * @typedef {{ id: number, role: string }} Initiator
- * @typedef {{ bpId: string, initiator: Initiator | null, queries: number }} RequestContext
+ * @typedef {{
+ *   bpId: string,
+ *   initiator: Initiator | null,
+ *   queries: number,
+ *   timings?: Record<string, number>,
+ * }} RequestContext
  */
 
 /** @type {AsyncLocalStorage<RequestContext>} */
@@ -17,13 +22,19 @@ const storage = new AsyncLocalStorage();
  * Запускає fn у новому контексті бізнес-процесу.
  *
  * @template T
- * @param {{ bpId: string, initiator?: Initiator | null }} init
+ * @param {{ bpId: string, initiator?: Initiator | null, timed?: boolean }} init
+ *   timed — рахувати час по модулях (зонд навантаження, platform/timing.js)
  * @param {() => T} fn
  * @returns {T}
  */
 export function runInContext(init, fn) {
   return storage.run(
-    { bpId: init.bpId, initiator: init.initiator ?? null, queries: 0 },
+    {
+      bpId: init.bpId,
+      initiator: init.initiator ?? null,
+      queries: 0,
+      ...(init.timed ? { timings: {} } : {}),
+    },
     fn,
   );
 }

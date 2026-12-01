@@ -69,6 +69,12 @@ export default [
     rules: { 'no-restricted-syntax': ['error', ...SQL_OUTSIDE_REPOSITORIES, NO_TRY] },
   },
   {
+    // сценарій k6 виконує не Node, а k6: свої глобальні змінні, без перевірки типів
+    files: ['load/**/*.js'],
+    languageOptions: { globals: { __ENV: 'readonly', open: 'readonly' } },
+    rules: { 'jsdoc/require-jsdoc': 'off', 'jsdoc/require-returns': 'off' },
+  },
+  {
     files: ['test/**/*.js'],
     // у тестах JSDoc потрібен лише для типів, повний опис зайвий
     rules: { 'jsdoc/require-jsdoc': 'off', 'jsdoc/require-returns': 'off' },

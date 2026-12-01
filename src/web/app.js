@@ -3,6 +3,7 @@ import Fastify, { LogController } from 'fastify';
 import { currentContext } from '../platform/index.js';
 import { registerRequestContext, requestId } from './context.js';
 import { registerErrorHandling } from './errors.js';
+import { registerLoadProbe } from './probe.js';
 import { cyclesRoutes } from './routes/cycles.js';
 import { projectsRoutes } from './routes/projects.js';
 import { systemRoutes } from './routes/system.js';
@@ -25,9 +26,11 @@ import { systemRoutes } from './routes/system.js';
  * Збирає HTTP-застосунок; listen викликає server.js.
  *
  * @param {Services} services
+ * @param {{ probe?: import('./probe.js').LoadProbe }} [options] probe — зонд
+ *   навантаження (spec Завдання 5), лише за CIVIC_LOAD_PROBE=1
  * @returns {import('fastify').FastifyInstance}
  */
-export function buildApp(services) {
+export function buildApp(services, { probe } = {}) {
   const app = Fastify({
     loggerInstance: /** @type {import('fastify').FastifyBaseLogger} */ (services.logger),
     genReqId: requestId,
@@ -35,8 +38,11 @@ export function buildApp(services) {
     logController: new LogController({ disableRequestLogging: true }),
   });
 
-  registerRequestContext(app, services.identityService);
+  registerRequestContext(app, services.identityService, { timed: Boolean(probe) });
   registerErrorHandling(app);
+  if (probe) {
+    registerLoadProbe(app, probe);
+  }
 
   // рядок про кожен запит пише логер з контексту, тож у ньому є bpId і користувач
   app.addHook('onResponse', async (request, reply) => {

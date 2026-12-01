@@ -18,3 +18,6 @@ coverage/
 # звіти Stryker (копія для здачі — у tasks/03-testing/reports)
 /reports/
 /.stryker-tmp/
+
+# звіти навантажувального тесту (копія для здачі — у tasks/05-performance)
+/load/out/

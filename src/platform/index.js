@@ -22,6 +22,7 @@ export {
 export { fingerprint } from './fingerprint.js';
 export { createLogger } from './logger.js';
 export { createReadiness } from './readiness.js';
+export { timed } from './timing.js';
 
 /** @typedef {import('./clock.js').Clock} Clock */
 /** @typedef {import('./context.js').Initiator} Initiator */
