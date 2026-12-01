@@ -33,7 +33,10 @@
     "mutation": "stryker run && node scripts/mutation-report.js",
     "test:container": "node scripts/test-container.js",
     "stage:check": "node scripts/stage-check.js",
-    "ci:protection": "node scripts/ci-protection.js"
+    "ci:protection": "node scripts/ci-protection.js",
+    "load:seed": "node scripts/load-seed.js",
+    "load": "node scripts/load.js",
+    "profile": "node scripts/load.js --profile"
   },
   "repository": {
     "type": "git",
