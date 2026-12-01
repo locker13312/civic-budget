@@ -1,24 +1,36 @@
+// адаптер: підключає модуль заявок @civic/projects до застосунку. Сам модуль
+// знає лише свої порти (packages/projects/src/ports.ts); тут вони
+// реалізуються через сервіси раундів і користувачів, контекст запиту,
+// годинник і логер (adr/0015). Репозиторії — repository.pg.js і
+// repository.memory.js поруч.
+import { createProjectsService as createCore } from '@civic/projects';
+
+import { limitFor, phaseAt } from '../cycles/index.js';
 import { requireUser } from '../identity/index.js';
-import { NotFoundError, fingerprint } from '../platform/index.js';
-import { review, submit } from './domain.js';
 
 /**
- * @typedef {import('./domain.js').Project} Project
- * @typedef {import('./domain.js').ProjectDraft} ProjectDraft
- * @typedef {import('./domain.js').Review} Review
- * @typedef {import('./domain.js').Decision} Decision
- * @typedef {import('../cycles/index.js').Category} Category
- * @typedef {{ idempotencyKey: string | null, requestHash: string }} Idempotency
- * @typedef {{
- *   insertSubmission(draft: ProjectDraft, idempotency: Idempotency): Promise<{ project: Project, replayed: boolean }>,
- *   findById(id: number): Promise<Project | null>,
- *   findByIds(ids: ReadonlyArray<number>): Promise<Project[]>,
- *   listByCycle(cycleId: number): Promise<Project[]>,
- *   reviewOf(projectId: number): Promise<Review | null>,
- *   saveReview(project: Project, review: Review): Promise<void>,
- * }} ProjectsRepository
- * @typedef {Project & { author: { id: number, fullName: string } }} ProjectWithAuthor
+ * @typedef {import('@civic/projects').Project} Project
+ * @typedef {import('@civic/projects').ProjectDraft} ProjectDraft
+ * @typedef {import('@civic/projects').Review} Review
+ * @typedef {import('@civic/projects').ProjectsRepository} ProjectsRepository
+ * @typedef {import('@civic/projects').Idempotency} Idempotency
+ * @typedef {import('@civic/projects').ProjectWithAuthor} ProjectWithAuthor
+ * @typedef {import('@civic/projects').ProjectsService} ProjectsService
  */
+
+/**
+ * Правила раунду, потрібні заявкам (порт CycleRules).
+ *
+ * @param {import('../cycles/index.js').Cycle} cycle
+ * @returns {import('@civic/projects').CycleRules}
+ */
+export function cycleRules(cycle) {
+  return {
+    id: cycle.id,
+    phaseAt: (moment) => phaseAt(cycle, moment),
+    maxCost: (category) => limitFor(cycle, category).maxCost,
+  };
+}
 
 /**
  * @param {{
@@ -28,6 +40,7 @@ import { review, submit } from './domain.js';
  *   clock: import('../platform/index.js').Clock,
  *   logger: import('pino').Logger,
  * }} deps
+ * @returns {ProjectsService}
  */
 export function createProjectsService({
   projectsRepository,
@@ -36,111 +49,17 @@ export function createProjectsService({
   clock,
   logger,
 }) {
-  return {
-    /**
-     * @param {number} id
-     * @returns {Promise<Project>}
-     */
-    async get(id) {
-      const project = await projectsRepository.findById(id);
-      if (!project) {
-        throw new NotFoundError(`проєкт ${id} не знайдено`);
-      }
-      return project;
+  return createCore({
+    projectsRepository,
+    cycles: { get: async (cycleId) => cycleRules(await cyclesService.get(cycleId)) },
+    identity: {
+      currentUser: (...roles) => requireUser(...roles),
+      namesOf: async (ids) => {
+        const users = await identityService.findByIds(ids);
+        return new Map([...users].map(([id, user]) => [id, user.fullName]));
+      },
     },
-
-    /**
-     * Заявки одним запитом (для списків, без N+1).
-     *
-     * @param {ReadonlyArray<number>} ids
-     * @returns {Promise<Map<number, Project>>}
-     */
-    async getMany(ids) {
-      const projects = await projectsRepository.findByIds([...new Set(ids)]);
-      return new Map(projects.map((project) => [project.id, project]));
-    },
-
-    /**
-     * Заявка разом з рішенням модератора.
-     *
-     * @param {number} id
-     * @returns {Promise<{ project: Project, review: Review | null }>}
-     */
-    async details(id) {
-      const project = await this.get(id);
-      return { project, review: await projectsRepository.reviewOf(id) };
-    },
-
-    /**
-     * Заявки раунду в будь-якому статусі, без авторів (для voting і results).
-     *
-     * @param {number} cycleId
-     * @returns {Promise<Project[]>}
-     */
-    async inCycle(cycleId) {
-      return projectsRepository.listByCycle(cycleId);
-    },
-
-    /**
-     * Заявки раунду з іменем автора.
-     *
-     * @param {number} cycleId
-     * @returns {Promise<ProjectWithAuthor[]>}
-     */
-    async listByCycle(cycleId) {
-      await cyclesService.get(cycleId);
-      const projects = await projectsRepository.listByCycle(cycleId);
-      // автори всіх заявок одним запитом, а не по одному на заявку (аудит, п. 1)
-      const authors = await identityService.findByIds(projects.map((p) => p.authorId));
-      return projects.map((project) => ({
-        ...project,
-        author: {
-          id: project.authorId,
-          fullName: authors.get(project.authorId)?.fullName ?? '',
-        },
-      }));
-    },
-
-    /**
-     * Сценарій 1. Повтор з тим самим Idempotency-Key повертає ту саму заявку.
-     *
-     * @param {number} cycleId
-     * @param {{ category: Category, title: string, cost: number }} input
-     * @param {string | null} idempotencyKey
-     * @returns {Promise<{ project: Project, replayed: boolean }>}
-     */
-    async submit(cycleId, input, idempotencyKey) {
-      const author = requireUser('resident');
-      const cycle = await cyclesService.get(cycleId);
-      const draft = submit({ cycle, author, ...input, now: clock.now() });
-      const result = await projectsRepository.insertSubmission(draft, {
-        idempotencyKey,
-        requestHash: fingerprint({ cycleId, ...input }),
-      });
-      logger.info(
-        { projectId: result.project.id, replayed: result.replayed },
-        'заявку подано',
-      );
-      return result;
-    },
-
-    /**
-     * Сценарій 2. Статус і Review змінюються разом (транзакція в репозиторії).
-     *
-     * @param {number} projectId
-     * @param {{ decision: Decision, reason: string }} input
-     * @returns {Promise<Review>}
-     */
-    async review(projectId, input) {
-      const moderator = requireUser('moderator');
-      const project = await this.get(projectId);
-      const cycle = await cyclesService.get(project.cycleId);
-      const decided = review(project, { cycle, moderator, ...input, now: clock.now() });
-      await projectsRepository.saveReview(decided.project, decided.review);
-      logger.info({ projectId, decision: input.decision }, 'рішення модератора');
-      return decided.review;
-    },
-  };
+    clock,
+    logger,
+  });
 }
-
-/** @typedef {ReturnType<typeof createProjectsService>} ProjectsService */

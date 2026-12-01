@@ -1,0 +1,23 @@
+{
+  "name": "@civic/projects",
+  "version": "0.1.0",
+  "description": "Заявки громадського бюджету: подання, модерація, списки. Залежності — порти через конструктор.",
+  "type": "module",
+  "private": true,
+  "license": "UNLICENSED",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  }
+}

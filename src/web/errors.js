@@ -1,4 +1,4 @@
-import { DomainError, isSourceUnavailable } from '../platform/index.js';
+import { isDomainError, isSourceUnavailable } from '../platform/index.js';
 
 /** @type {Record<import('../platform/index.js').ErrorKind, number>} */
 const STATUS_BY_KIND = {
@@ -19,7 +19,7 @@ export function registerErrorHandling(app) {
   app.setErrorHandler((error, request, reply) => {
     const bpId = request.id;
 
-    if (error instanceof DomainError) {
+    if (isDomainError(error)) {
       return reply
         .code(STATUS_BY_KIND[error.kind])
         .send({ error: error.code, message: error.message, bpId });

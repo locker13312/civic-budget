@@ -1,10 +1,11 @@
-# в образ ідуть лише package*.json, src/ і migrations/ (див. Dockerfile)
+# в образ ідуть лише package*.json, packages/, src/ і migrations/ (див. Dockerfile)
 .git
 .github
 .githooks
 .env
 node_modules
 dist
+packages/*/dist
 reports
 coverage
 .stryker-tmp

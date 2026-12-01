@@ -1,16 +1,16 @@
 import { ConflictError } from '../platform/index.js';
-import { ProjectStatus } from './domain.js';
+import { ProjectStatus } from '@civic/projects';
 
 /**
- * @typedef {import('./domain.js').Project} Project
- * @typedef {import('./domain.js').Review} Review
+ * @typedef {import('@civic/projects').Project} Project
+ * @typedef {import('@civic/projects').Review} Review
  */
 
 /**
  * Статичні дані прототипу: заявки і рішення в пам'яті процесу. Кожен метод
  * синхронний усередині, тож у межах одного процесу він атомарний.
  *
- * @returns {import('./service.js').ProjectsRepository}
+ * @returns {import('@civic/projects').ProjectsRepository}
  */
 export function createMemoryProjectsRepository() {
   /** @type {Map<number, Project>} */
@@ -49,6 +49,12 @@ export function createMemoryProjectsRepository() {
     },
     async listByCycle(cycleId) {
       return [...projects.values()].filter((p) => p.cycleId === cycleId);
+    },
+    async pageByCycle(cycleId, { limit, after }) {
+      return [...projects.values()]
+        .filter((p) => p.cycleId === cycleId && p.id > (after ?? 0))
+        .sort((a, b) => a.id - b.id)
+        .slice(0, limit);
     },
     async reviewOf(projectId) {
       return reviews.get(projectId) ?? null;

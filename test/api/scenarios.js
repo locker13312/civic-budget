@@ -168,7 +168,7 @@ export function defineScenarioSuite(storage, makeApp) {
 
       assert.equal(submitted.status, 201);
       assert.equal(submitted.body.status, 'submitted');
-      const mine = list.body.find(
+      const mine = list.body.items.find(
         (/** @type {{ id: number }} */ p) => p.id === submitted.body.id,
       );
       assert.deepEqual(mine.author, {
@@ -239,7 +239,7 @@ export function defineScenarioSuite(storage, makeApp) {
       assert.equal(repeat.status, 200);
       assert.equal(repeat.body.id, first.body.id);
       assertError(otherBody, 409, 'conflict');
-      assert.equal(afterList.body.length, before.body.length + 1);
+      assert.equal(afterList.body.items.length, before.body.items.length + 1);
     });
 
     it('модератор ухвалює рішення; повторне рішення дає 409, відхилення без причини 422', async () => {
@@ -292,8 +292,8 @@ export function defineScenarioSuite(storage, makeApp) {
       const cycleId = data.cycles.voting.id;
       const before = await call(app, 'GET', `/cycles/${cycleId}/projects`);
       const votesOf = (
-        /** @type {{ body: Array<{ id: number, votes: number }> }} */ list,
-      ) => list.body.find((p) => p.id === target.id)?.votes ?? -1;
+        /** @type {{ body: { items: Array<{ id: number, votes: number }> } }} */ list,
+      ) => list.body.items.find((p) => p.id === target.id)?.votes ?? -1;
 
       const vote = await call(app, 'POST', `/projects/${target.id}/votes`, {
         user: data.users.natalia,
@@ -338,6 +338,60 @@ export function defineScenarioSuite(storage, makeApp) {
       assertError(forRejected, 422, 'vote_rejected');
       assertError(tooEarly, 422, 'vote_rejected');
       assertError(byAdmin, 403, 'forbidden');
+    });
+
+    it('[AC-5.9] список заявок раунду сторінками: limit, after, next; голоси сторінки', async () => {
+      const cycleId = data.cycles.voting.id;
+      const [first] = data.projects.voting;
+      const votesOf = async () =>
+        (await call(app, 'GET', `/cycles/${cycleId}/projects?limit=1`)).body.items[0]
+          ?.votes;
+      const before = await votesOf();
+      await call(
+        app,
+        'POST',
+        `/projects/${/** @type {{ id: number }} */ (first).id}/votes`,
+        {
+          user: data.users.natalia,
+        },
+      );
+      const all = await call(app, 'GET', `/cycles/${cycleId}/projects`);
+
+      /** @type {Array<{ id: number, votes: number }>} */
+      const paged = [];
+      /** @type {number | null} */
+      let after = null;
+      let pages = 0;
+      do {
+        const page = await call(
+          app,
+          'GET',
+          `/cycles/${cycleId}/projects?limit=1${after === null ? '' : `&after=${after}`}`,
+        );
+        assert.equal(page.status, 200);
+        assert.ok(page.body.items.length <= 1);
+        paged.push(...page.body.items);
+        after = page.body.next;
+        pages += 1;
+      } while (after !== null && pages < 100);
+
+      assert.equal(all.status, 200);
+      assert.equal(all.body.next, null, 'усі заявки раунду вміщаються в типову сторінку');
+      assert.ok(all.body.items.length >= 2);
+      assert.deepEqual(paged, all.body.items);
+      assert.deepEqual(
+        paged.map((p) => p.id),
+        [...paged.map((p) => p.id)].sort((a, b) => a - b),
+      );
+      // голоси рахуються для заявок сторінки, а не всього раунду
+      assert.equal(await votesOf(), before + 1);
+      for (const bad of ['limit=0', 'limit=201', 'after=-1', 'limit=abc']) {
+        assert.equal(
+          (await call(app, 'GET', `/cycles/${cycleId}/projects?${bad}`)).status,
+          400,
+          bad,
+        );
+      }
     });
 
     it('[AC-2.2] 5 одночасних голосів при max_votes = 2 дають рівно 2', async () => {

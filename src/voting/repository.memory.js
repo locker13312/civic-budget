@@ -31,5 +31,10 @@ export function createMemoryVotingRepository() {
     async countsForCycle(cycleId) {
       return countVotes(votes, cycleId);
     },
+    async countsForProjects(cycleId, projectIds) {
+      const wanted = new Set(projectIds);
+      const counts = countVotes(votes, cycleId);
+      return new Map([...counts].filter(([projectId]) => wanted.has(projectId)));
+    },
   };
 }

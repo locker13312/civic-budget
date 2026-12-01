@@ -11,6 +11,7 @@ import { castVote } from './domain.js';
  *   ): Promise<Vote>,
  *   byVoter(voterId: number, cycleId: number): Promise<Vote[]>,
  *   countsForCycle(cycleId: number): Promise<VoteCounts>,
+ *   countsForProjects(cycleId: number, projectIds: ReadonlyArray<number>): Promise<VoteCounts>,
  * }} VotingRepository
  */
 
@@ -72,18 +73,27 @@ export function createVotingService({
     },
 
     /**
-     * Заявки раунду з автором і поточною кількістю голосів.
+     * Сторінка заявок раунду з автором і поточною кількістю голосів; голоси
+     * рахуються лише для заявок сторінки (аудит Завдання 5).
      *
      * @param {number} cycleId
-     * @returns {Promise<Array<import('../projects/index.js').ProjectWithAuthor & { votes: number }>>}
+     * @param {Partial<import('../projects/index.js').Page>} [page]
+     * @returns {Promise<import('../projects/index.js').ProjectPage<
+     *   import('../projects/index.js').ProjectWithAuthor & { votes: number }>>}
      */
-    async listWithCounts(cycleId) {
-      const projects = await projectsService.listByCycle(cycleId);
-      const counts = await votingRepository.countsForCycle(cycleId);
-      return projects.map((project) => ({
-        ...project,
-        votes: counts.get(project.id) ?? 0,
-      }));
+    async pageWithCounts(cycleId, page) {
+      const { items, next } = await projectsService.pageByCycle(cycleId, page);
+      const counts = await votingRepository.countsForProjects(
+        cycleId,
+        items.map((project) => project.id),
+      );
+      return {
+        items: items.map((project) => ({
+          ...project,
+          votes: counts.get(project.id) ?? 0,
+        })),
+        next,
+      };
     },
   };
 }

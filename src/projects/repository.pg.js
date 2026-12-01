@@ -5,7 +5,7 @@ import { ConflictError } from '../platform/index.js';
 
 /**
  * @param {import('postgres').Row} row
- * @returns {import('./domain.js').Project}
+ * @returns {import('@civic/projects').Project}
  */
 const toProject = (row) =>
   Object.freeze({
@@ -21,7 +21,7 @@ const toProject = (row) =>
 
 /**
  * @param {import('postgres').Row} row
- * @returns {import('./domain.js').Review}
+ * @returns {import('@civic/projects').Review}
  */
 const toReview = (row) =>
   Object.freeze({
@@ -45,7 +45,7 @@ const COLUMNS = [
 
 /**
  * @param {{ db: import('../platform/db/index.js').Db }} deps
- * @returns {import('./service.js').ProjectsRepository}
+ * @returns {import('@civic/projects').ProjectsRepository}
  */
 export function createPgProjectsRepository({ db }) {
   const { sql } = db;
@@ -94,6 +94,18 @@ export function createPgProjectsRepository({ db }) {
     async listByCycle(cycleId) {
       const rows = await sql`
         select ${columns} from projects where cycle_id = ${cycleId} order by id
+      `;
+      return rows.map(toProject);
+    },
+
+    // сторінка за ключем (id > after): індекс projects_cycle_id_idx (cycle_id, id)
+    // віддає рівно limit рядків, хоч би якою далекою була сторінка
+    async pageByCycle(cycleId, { limit, after }) {
+      const rows = await sql`
+        select ${columns} from projects
+        where cycle_id = ${cycleId} and id > ${after ?? 0}
+        order by id
+        limit ${limit}
       `;
       return rows.map(toProject);
     },

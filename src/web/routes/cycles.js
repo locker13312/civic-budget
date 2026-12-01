@@ -1,3 +1,4 @@
+import { DEFAULT_PAGE, MAX_PAGE } from '../../projects/index.js';
 import { category, idParams, idempotencyHeaders, money } from '../schemas.js';
 
 /**
@@ -81,10 +82,37 @@ export function cyclesRoutes(
     ),
   );
 
-  app.get('/cycles/:cycleId/projects', { schema: { params } }, async (request) =>
-    votingService.listWithCounts(
-      /** @type {CycleRoute['Params']} */ (request.params).cycleId,
-    ),
+  // сторінками за ключем: ?limit=50&after=<id останньої заявки>; у відповіді
+  // next — значення after для наступної сторінки або null (аудит Завдання 5)
+  app.get(
+    '/cycles/:cycleId/projects',
+    {
+      schema: {
+        params,
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            limit: {
+              type: 'integer',
+              minimum: 1,
+              maximum: MAX_PAGE,
+              default: DEFAULT_PAGE,
+            },
+            after: { type: 'integer', minimum: 0 },
+          },
+        },
+      },
+    },
+    async (request) => {
+      const { limit, after } = /** @type {{ limit: number, after?: number }} */ (
+        request.query
+      );
+      return votingService.pageWithCounts(
+        /** @type {CycleRoute['Params']} */ (request.params).cycleId,
+        { limit, after: after ?? null },
+      );
+    },
   );
 
   app.post(
