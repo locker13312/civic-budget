@@ -3,7 +3,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { join, relative } from 'node:path';
 import { describe, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import {
   DEFAULT_PAGE,
@@ -23,7 +25,10 @@ const filesIn = (dir) =>
   readdirSync(new URL(dir, ROOT), { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) =>
-      `${entry.parentPath}/${entry.name}`.replace(/^.*?civic-budget\//, ''),
+      relative(fileURLToPath(ROOT), join(entry.parentPath, entry.name)).replaceAll(
+        '\\',
+        '/',
+      ),
     );
 /** @param {string} text */
 const importsOf = (text) =>
