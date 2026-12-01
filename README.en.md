@@ -26,6 +26,10 @@ Vinnytsia run such programs, so the rules come from real practice.
   protected `main`, auto-deploy to a Render staging server via GHCR and a deploy hook, verified by `/version`
 - **Zero-downtime migrations:** schema and data before start, indexes `CONCURRENTLY` in the background;
   blue-green switch under load covered by a test
+- **Load testing:** k6 in a manual CI job against 50k projects and 1M votes, 5 runs with p50/p95/p99
+  spread, CPU profile, `pg_stat_statements` + `EXPLAIN ANALYZE`; per-module request timings
+- **Extracted library:** the projects module is a TypeScript workspace package (`@civic/projects`,
+  `dist` + `.d.ts`) whose dependencies are ports passed to its constructor
 - **Architecture decisions** recorded as ADRs in [adr/](adr/)
 - **Git hooks** run the same checks before commit and push
 
@@ -57,5 +61,7 @@ after 15 minutes idle).
 | [adr/](adr/)             | architecture decision records (MADR)                              |
 | `migrations/`            | PostgreSQL schema                                                 |
 | `src/`                   | code, one folder per module                                       |
+| `packages/projects/`     | `@civic/projects`: projects module in TypeScript, ports via DI    |
+| `load/`                  | k6 scenario (`npm run load`, `npm run profile`)                   |
 | `test/`                  | tests by level: `unit/`, `api/`, `db/`, `hooks/`, `smoke/`, `e2e/` |
 | `tasks/`                 | assignment deliverables: specs, audits, test reports              |

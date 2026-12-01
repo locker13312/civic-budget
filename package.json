@@ -4,7 +4,7 @@
   "description": "Громадський бюджет міста: подання проєктів, модерація, голосування, підсумки",
   "main": "src/server.js",
   "scripts": {
-    "prepare": "node scripts/install-hooks.js",
+    "prepare": "node scripts/install-hooks.js && npm run build:packages",
     "start": "node src/server.js",
     "fmt": "prettier --write . && eslint --fix .",
     "fmt-check": "prettier --check .",
@@ -14,7 +14,7 @@
     "smoke": "node --test --test-reporter=spec \"test/smoke/*.test.js\"",
     "test": "node --test --test-reporter=spec \"test/**/*.test.js\"",
     "build": "node -e \"require('node:fs').mkdirSync('dist',{recursive:true})\" && npm pack --pack-destination dist --silent",
-    "boundaries": "depcruise src --config .dependency-cruiser.cjs --output-type err",
+    "boundaries": "npm run --silent build:packages && depcruise src packages/projects/dist --config .dependency-cruiser.cjs --output-type err",
     "deps": "knip --no-progress",
     "check": "npm run fmt-check && npm run lint && npm run boundaries && npm run types && npm run deps && npm run docs && npm run test && npm run build",
     "pre-commit": "npm run fmt-check && npm run lint && npm run boundaries && npm run smoke",
@@ -36,7 +36,8 @@
     "ci:protection": "node scripts/ci-protection.js",
     "load:seed": "node scripts/load-seed.js",
     "load": "node scripts/load.js",
-    "profile": "node scripts/load.js --profile"
+    "profile": "node scripts/load.js --profile",
+    "build:packages": "npm run build --workspaces"
   },
   "repository": {
     "type": "git",
@@ -50,6 +51,9 @@
   "homepage": "https://github.com/locker13312/civic-budget#readme",
   "type": "module",
   "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
   "engines": {
     "node": ">=22"
   },
@@ -57,6 +61,7 @@
     "src"
   ],
   "dependencies": {
+    "@civic/projects": "^0.1.0",
     "awilix": "^13.0.5",
     "fastify": "^5.12.7",
     "pino": "^10.4.0",

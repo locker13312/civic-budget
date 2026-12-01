@@ -41,7 +41,7 @@ npm run check          # усі перевірки: формат, лінтер, 
 помилок: [spec Завдання 2](tasks/02-prototype-db/spec.md).
 
 ```bash
-curl http://127.0.0.1:3000/cycles/3/projects
+curl 'http://127.0.0.1:3000/cycles/3/projects?limit=50'   # сторінка; next → ?after=<id>
 curl -X POST -H 'x-user-id: 9' http://127.0.0.1:3000/projects/5/votes
 curl -X POST -H 'x-user-id: 1' http://127.0.0.1:3000/cycles/4/tally
 ```
@@ -78,6 +78,27 @@ STAGE_URL=https://civic-budget.onrender.com npm run stage:check
 npm run test:container`. Міграції: `migrations/schema/` і `migrations/data/` до
 старту, `migrations/indexes/` фоном після старту; статичні дані лише за `SEED=1`.
 
+## Навантаження і продуктивність
+
+Навантажувальний тест — ручна задача `load` у GitHub Actions (Actions →
+load → Run workflow): PostgreSQL з `pg_stat_statements`, 50 тис. проєктів і
+1 млн голосів, k6 з міксом піку голосування, 5 прогонів і профіль; звіт —
+артефакт прогону. Локально (потрібні PostgreSQL і [k6](https://k6.io)):
+
+```bash
+createdb civic_load   # seed очищає базу, тому лише база з «load» у назві
+export CIVIC_DATABASE_URL=postgres://civic:civic@127.0.0.1:55432/civic_load
+npm run load:seed     # 50 тис. проєктів, 1 млн голосів
+npm run load -- --rate 15 --runs 5
+npm run profile       # + node --cpu-prof, топ pg_stat_statements з EXPLAIN ANALYZE
+```
+
+Звіти — у `load/out/`. Модуль заявок за вимірами винесено в пакет
+[`@civic/projects`](packages/projects) (TypeScript, порти через
+конструктор). Деталі: [spec Завдання 5](tasks/05-performance/spec.md),
+аудит [tasks/05-performance/audit.md](tasks/05-performance/audit.md), ADR
+[0014](adr/0014-load-testing-k6-probe-ci.md), [0015](adr/0015-projects-package-ports.md).
+
 ## Де що лежить
 
 | Шлях | Що там |
@@ -87,6 +108,8 @@ npm run test:container`. Міграції: `migrations/schema/` і `migrations/d
 | [adr/](adr/) | архітектурні рішення (MADR) |
 | `migrations/` | `schema/`, `data/`, `indexes/`: файли `NNNN_*.sql`, окремі кроки старту |
 | `src/` | код; тека на кожен модуль зі spec.md, публічний API модуля це його `index.js` |
+| `packages/projects/` | винесений модуль заявок `@civic/projects` (TypeScript → `dist` і `.d.ts`); адаптери — у `src/projects` |
+| `load/` | сценарій k6; звіти прогонів — `load/out/` (не комітяться) |
 | `test/` | тести за рівнями: `unit/`, інтеграційні `api/`, `db/`, `hooks/`, `smoke/`, наскрізні `e2e/`, образ `container/` |
 | `.githooks/` | pre-commit, commit-msg (commitlint) і pre-push |
 | `Dockerfile` | образ для стейджу й проду; міграції на старті |
@@ -101,3 +124,4 @@ npm run test:container`. Міграції: `migrations/schema/` і `migrations/d
 | 2. Прототип → БД | DEFENSE у Classroom; аудит: [tasks/02-prototype-db/audit.md](tasks/02-prototype-db/audit.md) |
 | 3. Тестування | DEFENSE у Classroom; аудит: [tasks/03-testing/audit.md](tasks/03-testing/audit.md), невбиті мутанти: [mutation-survivors.md](tasks/03-testing/reports/mutation-survivors.md) |
 | 4. CI/CD | DEFENSE у Classroom; аудит «CI падає»: [tasks/04-cicd/audit.md](tasks/04-cicd/audit.md) |
+| 5. Продуктивність | DEFENSE у Classroom; аудит вузьких місць: [tasks/05-performance/audit.md](tasks/05-performance/audit.md), звіти: [reports/](tasks/05-performance/reports) |

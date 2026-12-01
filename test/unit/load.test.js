@@ -305,3 +305,23 @@ describe('[AC-5.4] задача load у CI', () => {
     assert.equal(upload.if, '${{ !cancelled() }}');
   });
 });
+
+describe('[AC-5.8] поріг p95 знайденого вузького місця', () => {
+  const workflow = parse(read('.github/workflows/load.yml'));
+
+  test('задача load за замовчуванням перевіряє поріг p95 списку заявок раунду', () => {
+    const budget = workflow.on.workflow_dispatch.inputs.budget.default;
+    assert.equal(budget, 'GET /cycles/:cycleId/projects=52');
+    assert.ok(ENDPOINTS.includes(budget.split('=')[0]));
+    assert.equal(workflow.jobs.load.env.LOAD_BUDGET, '${{ inputs.budget }}');
+  });
+
+  test('перевищений поріг k6 — червоний прогін', () => {
+    const summary = k6Summary(60);
+    const name = `http_req_duration{name:${ENDPOINTS[0]},phase:measure}`;
+    /** @type {import('../../scripts/load.js').K6Summary} */ (summary).metrics[
+      name
+    ].thresholds = { 'p(95)<52': { ok: false } };
+    assert.equal(fromK6(summary).thresholdsOk, false);
+  });
+});

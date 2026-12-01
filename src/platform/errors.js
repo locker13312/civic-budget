@@ -48,6 +48,29 @@ export class ConflictError extends DomainError {
   kind = 'conflict';
 }
 
+const KINDS = new Set(['rule', 'conflict', 'forbidden', 'not_found', 'unauthenticated']);
+
+/**
+ * Помилка бізнес-правила: DomainError застосунку або помилка винесеного
+ * модуля (@civic/projects) з тим самим контрактом { code, kind }. Модуль не
+ * залежить від platform, тож перевірка за формою, а не за класом.
+ *
+ * @param {unknown} error
+ * @returns {error is Error & { code: string, kind: ErrorKind }}
+ */
+export function isDomainError(error) {
+  if (error instanceof DomainError) {
+    return true;
+  }
+  const { code, kind } = /** @type {{ code?: unknown, kind?: unknown }} */ (error ?? {});
+  return (
+    error instanceof Error &&
+    typeof code === 'string' &&
+    typeof kind === 'string' &&
+    KINDS.has(kind)
+  );
+}
+
 /** Джерело даних (БД) недоступне; клієнт може повторити пізніше. */
 export class SourceUnavailableError extends Error {
   code = 'source_unavailable';

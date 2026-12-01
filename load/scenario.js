@@ -1,7 +1,8 @@
 // сценарій k6 (spec Завдання 5): пік останнього дня голосування. Запускає
 // його scripts/load.js; напряму: k6 run -e BASE_URL=… -e LOAD_DATA=… -e RATE=…
 //
-// 70% перегляд: на кожен список проєктів раунду — чотири сторінки проєкту;
+// 70% перегляд: на кожен список проєктів раунду — чотири сторінки проєкту
+//   (список — половина перша сторінка, половина випадкова далі);
 // 20% голоси: кожен голос — новий виборець, що ще не голосував у раунді;
 // 10% результати: список раундів і підсумки завершеного раунду.
 // Стала частота запитів: 15 с розігріву (phase=warmup), 60 с виміру (measure).
@@ -90,10 +91,17 @@ const params = (name, headers = {}) => ({
 const { first, last } = data.projects;
 const randomProject = () => first + Math.floor(Math.random() * (last - first + 1));
 
+// список: половина — перша сторінка, половина — випадкова далі (?after=id).
+// До Завдання 5 сервер ігнорував параметр і віддавав увесь раунд
+const listQuery = () => (Math.random() < 0.5 ? '' : `?after=${randomProject() - 1}`);
+
 export function browse() {
   const res =
     exec.scenario.iterationInTest % 5 === 0
-      ? http.get(`${BASE}/cycles/${data.votingCycle}/projects`, params(NAMES[0]))
+      ? http.get(
+          `${BASE}/cycles/${data.votingCycle}/projects${listQuery()}`,
+          params(NAMES[0]),
+        )
       : http.get(`${BASE}/projects/${randomProject()}`, params(NAMES[1]));
   check(res, { 200: (r) => r.status === 200 });
 }

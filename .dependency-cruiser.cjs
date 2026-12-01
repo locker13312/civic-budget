@@ -59,8 +59,38 @@ module.exports = {
       from: { path: '^src/', pathNot: '^src/(web/|server\\.js$)' },
       to: { path: '^node_modules/fastify/' },
     },
+    {
+      name: 'R6-package-public-entry',
+      comment:
+        'R6: застосунок імпортує винесений модуль лише через його публічний вхід @civic/projects (adr/0015)',
+      severity: 'error',
+      from: { path: '^src/' },
+      to: { path: '^packages/', pathNot: '^packages/[^/]+/dist/index\\.js$' },
+    },
+    {
+      name: 'R6-package-via-adapter',
+      comment: 'R6: інші модулі бачать заявки лише через src/projects/index.js (R2)',
+      severity: 'error',
+      from: { path: '^src/', pathNot: '^src/projects/' },
+      to: { path: '^packages/projects/' },
+    },
+    {
+      name: 'R6-package-knows-no-app',
+      comment:
+        'R6: пакет не знає ні застосунку, ні DI, ні сховища, ні HTTP: лише порти (adr/0015)',
+      severity: 'error',
+      from: { path: '^packages/' },
+      to: { path: ['^src/', '^node_modules/(awilix|postgres|fastify|pino)/'] },
+    },
   ],
   options: {
     doNotFollow: { path: 'node_modules' },
+    // @civic/projects — npm workspace: посилання в node_modules веде в
+    // packages/projects, вхід — поле exports його package.json
+    enhancedResolveOptions: {
+      exportsFields: ['exports'],
+      conditionNames: ['import', 'default'],
+      mainFields: ['module', 'main'],
+    },
   },
 };

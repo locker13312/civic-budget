@@ -25,7 +25,15 @@ const NO_TRY = {
 };
 
 export default [
-  { ignores: ['dist/', 'coverage/', '.civic-tmp-*/', 'tasks/**/reports/'] },
+  {
+    ignores: [
+      'dist/',
+      'packages/*/dist/',
+      'coverage/',
+      '.civic-tmp-*/',
+      'tasks/**/reports/',
+    ],
+  },
   js.configs.recommended,
   jsdoc.configs['flat/recommended-typescript-flavor'],
   {

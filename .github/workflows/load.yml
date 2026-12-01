@@ -14,10 +14,11 @@ on:
         description: 'Кількість прогонів'
         required: true
         default: '5'
+      # AC-5.8: p95 списку заявок після виправлення 34.6 мс × 1.5 (аудит Завдання 5)
       budget:
         description: 'Поріг p95 «<ендпойнт>=<мс>»; порожньо — без порогу'
         required: false
-        default: ''
+        default: 'GET /cycles/:cycleId/projects=52'
 
 permissions:
   contents: read

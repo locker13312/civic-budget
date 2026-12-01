@@ -17,6 +17,7 @@ export {
   NotFoundError,
   SourceUnavailableError,
   UnauthenticatedError,
+  isDomainError,
   isSourceUnavailable,
 } from './errors.js';
 export { fingerprint } from './fingerprint.js';

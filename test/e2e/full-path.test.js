@@ -118,7 +118,7 @@ describe('[AC-3.4] E2E: повний шлях від раунду до звіт�
     assert.equal((await vote(OKSANA, graffiti.body.id)).status, 422, 'відхилений проєкт');
     const counted = await http('GET', `/cycles/${cycleId}/projects`);
     assert.deepEqual(
-      counted.body.map((/** @type {{ title: string, votes: number }} */ p) => [
+      counted.body.items.map((/** @type {{ title: string, votes: number }} */ p) => [
         p.title,
         p.votes,
       ]),

@@ -48,6 +48,16 @@ export function createPgVotingRepository({ db }) {
       return rows.map(toVote);
     },
 
+    // голоси лише заявок сторінки: індекс votes_cycle_idx (cycle_id, project_id)
+    async countsForProjects(cycleId, projectIds) {
+      const rows = await sql`
+        select project_id, count(*)::int as votes from votes
+        where cycle_id = ${cycleId} and project_id = any(${projectIds}::int[])
+        group by project_id
+      `;
+      return new Map(rows.map((r) => [r.project_id, r.votes]));
+    },
+
     async countsForCycle(cycleId) {
       const rows = await sql`
         select project_id, count(*)::int as votes from votes

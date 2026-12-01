@@ -27,7 +27,7 @@ const USED_FILE = 'src/platform/config.js';
 const NEW_FILE = 'src/platform/sample.js';
 // формат і лінтер чисті, порушено лише R2
 const SHORTCUT =
-  "import { submit } from '../projects/domain.js';\n\nexport default submit;\n";
+  "import { createPgProjectsRepository } from '../projects/repository.pg.js';\n\nexport default createPgProjectsRepository;\n";
 
 const nested = process.env.CIVIC_NESTED === '1';
 /** @type {string[]} */
